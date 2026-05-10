@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="竜の転生">
+<meta name="theme-color" content="#1a0f1a">
+<title>竜の転生｜転生するほど最強になるドラゴン</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  :root {
+    --bg: #0e0a14;
+    --bg2: #1a1326;
+    --panel: #221a32;
+    --panel2: #2c2240;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.18);
+    --text: #f4ecff;
+    --text2: #b3a6cc;
+    --text3: #786a8e;
+    --gold: #ffce4a;
+    --gold-dark: #c9942b;
+    --orb: #6cf0ff;
+    --orb-dark: #1f9fb5;
+    --danger: #ff5f6d;
+    --ok: #6cdc8a;
+    --rad: 12px;
+    --rad-sm: 8px;
+    --safe-top: env(safe-area-inset-top);
+    --safe-bot: env(safe-area-inset-bottom);
+  }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at top, #1f1130 0%, #0a0613 70%, #050308 100%);
+    color: var(--text);
+    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(var(--safe-top) + 8px) 12px calc(var(--safe-bot) + 8px);
+    gap: 10px;
+  }
+
+  /* Top stats bar */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .stat {
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel2) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--rad);
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .stat .label {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.05em;
+  }
+  .stat .value {
+    font-size: 16px;
+    font-weight: 700;
+    margin-top: 2px;
+    font-feature-settings: 'tnum';
+  }
+  .stat.gold .value { color: var(--gold); }
+  .stat.orb .value { color: var(--orb); }
+  .stat.stage .value { color: var(--text); }
+
+  /* Stage / enemy info */
+  .stage-info {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .stage-info .enemy-name {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .stage-info .boss { color: var(--gold); }
+
+  /* HP bar */
+  .hp-bar {
+    height: 14px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .hp-bar .fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff6b6b 0%, #ff3333 100%);
+    transition: width 0.08s linear;
+  }
+  .hp-bar.boss .fill { background: linear-gradient(90deg, #ffce4a 0%, #ff8a00 100%); }
+  .hp-bar .text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    text-shadow: 0 0 3px rgba(0,0,0,0.8);
+    font-feature-settings: 'tnum';
+  }
+
+  /* Battle area */
+  .arena {
+    flex: 1;
+    position: relative;
+    background: linear-gradient(180deg, rgba(120,80,180,0.08) 0%, rgba(50,20,80,0.15) 60%, rgba(20,10,40,0.4) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--rad);
+    overflow: hidden;
+    min-height: 240px;
+  }
+  .arena .ground {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 22%;
+    background: linear-gradient(180deg, rgba(60,30,90,0.0) 0%, rgba(40,20,60,0.5) 100%);
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .arena canvas {
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+    position: absolute;
+  }
+  #dragon-canvas {
+    left: 8%;
+    bottom: 18%;
+    width: 38%;
+    height: auto;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+  }
+  #enemy-canvas {
+    right: 8%;
+    bottom: 18%;
+    width: 30%;
+    height: auto;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+  }
+  .tap-target {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+  }
+
+  /* Floating damage numbers */
+  .float {
+    position: absolute;
+    font-weight: 800;
+    font-size: 16px;
+    color: #fff;
+    text-shadow: 0 0 4px rgba(0,0,0,0.9), 0 1px 2px rgba(0,0,0,0.8);
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    font-feature-settings: 'tnum';
+  }
+  .float.crit { color: var(--gold); font-size: 22px; }
+  .float.gold { color: var(--gold); font-size: 14px; }
+  @keyframes floatUp {
+    0% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50px) scale(1.2); opacity: 0; }
+  }
+
+  /* Bottom action bar */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .btn {
+    background: linear-gradient(180deg, var(--panel2) 0%, var(--panel) 100%);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: var(--rad);
+    padding: 12px 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.08s, background 0.15s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(180deg, #6c4ad8 0%, #4527a8 100%);
+    border-color: rgba(255,255,255,0.25);
+  }
+  .btn.rebirth {
+    background: linear-gradient(180deg, #ff8a3d 0%, #c14b00 100%);
+    border-color: rgba(255,255,255,0.25);
+  }
+  .btn .b-label { display: block; font-size: 13px; }
+  .btn .b-sub { display: block; font-size: 10px; color: var(--text2); margin-top: 2px; font-weight: 500; }
+
+  /* Modal sheet */
+  .sheet-back {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+  }
+  .sheet-back.open { display: flex; }
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 82dvh;
+    background: var(--bg2);
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 14px calc(var(--safe-bot) + 14px);
+    animation: slideUp 0.25s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .sheet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .sheet-header h2 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .sheet-close {
+    background: transparent;
+    border: none;
+    color: var(--text2);
+    font-size: 22px;
+    cursor: pointer;
+    padding: 0 6px;
+    font-family: inherit;
+  }
+  .sheet-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+  }
+
+  /* Skill / perk rows */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--rad-sm);
+    margin-bottom: 8px;
+  }
+  .row .icon {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #4a2d75 0%, #2a1845 100%);
+    border: 1px solid var(--border2);
+  }
+  .row .info { flex: 1; min-width: 0; }
+  .row .info .name { font-size: 13px; font-weight: 700; }
+  .row .info .desc { font-size: 11px; color: var(--text2); margin-top: 2px; line-height: 1.35; }
+  .row .info .lv { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .row .buy {
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #ffce4a 0%, #c9942b 100%);
+    color: #2a1700;
+    border: none;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 12px;
+    cursor: pointer;
+    min-width: 78px;
+    font-family: inherit;
+    font-feature-settings: 'tnum';
+  }
+  .row .buy.orb { background: linear-gradient(180deg, #6cf0ff 0%, #1f9fb5 100%); color: #003845; }
+  .row .buy:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.5); }
+
+  /* Rebirth confirm */
+  .rebirth-card {
+    background: linear-gradient(135deg, #4a2378 0%, #2a1148 100%);
+    border: 1px solid var(--border2);
+    border-radius: var(--rad);
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .rebirth-card .orbs-num {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--orb);
+    text-shadow: 0 0 18px rgba(108,240,255,0.4);
+    margin: 6px 0;
+    font-feature-settings: 'tnum';
+  }
+  .rebirth-card .desc {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: calc(var(--safe-top) + 60px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(40,20,60,0.95);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    z-index: 200;
+    pointer-events: none;
+    animation: toastIn 0.2s ease-out;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+
+  /* Stage transition flash */
+  .arena.victory::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 60%);
+    animation: victoryFlash 0.4s ease-out;
+    pointer-events: none;
+  }
+  @keyframes victoryFlash {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  /* Dragon attack pulse */
+  #dragon-canvas.attack {
+    animation: dragonAttack 0.18s ease-out;
+  }
+  @keyframes dragonAttack {
+    0% { transform: translateX(0) scale(1); }
+    50% { transform: translateX(8%) scale(1.08); filter: drop-shadow(0 0 8px #fff) drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
+    100% { transform: translateX(0) scale(1); }
+  }
+  #enemy-canvas.hit {
+    animation: enemyHit 0.15s ease-out;
+  }
+  @keyframes enemyHit {
+    0% { transform: translateX(0); filter: brightness(1) drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
+    50% { transform: translateX(-4%); filter: brightness(2.5) drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
+    100% { transform: translateX(0); filter: brightness(1) drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
+  }
+
+  /* Idle dragon breathing */
+  #dragon-canvas:not(.attack) {
+    animation: dragonBreath 2.4s ease-in-out infinite;
+  }
+  @keyframes dragonBreath {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+
+  /* Reset link */
+  .reset-link {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .reset-link a {
+    color: var(--text3);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="stats">
+    <div class="stat gold">
+      <div class="label">GOLD</div>
+      <div class="value" id="stat-gold">0</div>
+    </div>
+    <div class="stat stage">
+      <div class="label">STAGE</div>
+      <div class="value" id="stat-stage">1-1</div>
+    </div>
+    <div class="stat orb">
+      <div class="label">竜玉 / 転生</div>
+      <div class="value" id="stat-orb">0 / 0</div>
+    </div>
+  </div>
+
+  <div class="stage-info">
+    <div class="enemy-name" id="enemy-name">スライム</div>
+    <div id="enemy-hp-text"></div>
+  </div>
+
+  <div class="hp-bar" id="hp-bar">
+    <div class="fill" id="hp-fill" style="width: 100%"></div>
+    <div class="text" id="hp-text">100 / 100</div>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="ground"></div>
+    <canvas id="dragon-canvas" width="160" height="120"></canvas>
+    <canvas id="enemy-canvas" width="120" height="120"></canvas>
+    <div class="tap-target" id="tap-target"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="btn-skills">
+      <span class="b-label">スキル</span>
+      <span class="b-sub" id="btn-skills-sub">タップ +0</span>
+    </button>
+    <button class="btn primary" id="btn-perks">
+      <span class="b-label">永続強化</span>
+      <span class="b-sub" id="btn-perks-sub">竜玉 0</span>
+    </button>
+    <button class="btn rebirth" id="btn-rebirth">
+      <span class="b-label">転生</span>
+      <span class="b-sub" id="btn-rebirth-sub">条件未達</span>
+    </button>
+  </div>
+</div>
+
+<!-- Skills sheet -->
+<div class="sheet-back" id="sheet-skills">
+  <div class="sheet">
+    <div class="sheet-header">
+      <h2>🐉 スキル強化</h2>
+      <button class="sheet-close" data-close>✕</button>
+    </div>
+    <div class="sheet-body" id="skills-list"></div>
+  </div>
+</div>
+
+<!-- Perks sheet -->
+<div class="sheet-back" id="sheet-perks">
+  <div class="sheet">
+    <div class="sheet-header">
+      <h2>💎 永続強化 (転生で受け継ぐ)</h2>
+      <button class="sheet-close" data-close>✕</button>
+    </div>
+    <div class="sheet-body" id="perks-list"></div>
+  </div>
+</div>
+
+<!-- Rebirth sheet -->
+<div class="sheet-back" id="sheet-rebirth">
+  <div class="sheet">
+    <div class="sheet-header">
+      <h2>🔥 転生</h2>
+      <button class="sheet-close" data-close>✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="rebirth-card">
+        <div style="font-size:12px;color:var(--text2);">獲得予定の竜玉</div>
+        <div class="orbs-num" id="rebirth-orbs">0</div>
+        <div class="desc">
+          全ての進行 (ゴールド・ステージ・スキル) がリセットされます。<br>
+          竜玉と永続強化は受け継がれ、ドラゴンの色も進化します。
+        </div>
+      </div>
+      <button class="btn rebirth" id="btn-do-rebirth" style="width:100%;padding:14px;">転生する</button>
+      <div class="reset-link">
+        <a id="link-reset">⚠ 全データをリセット</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================
+// Data definitions
+// ============================================================
+const SKILLS = [
+  { id: 'tap',  name: '爪の鋭さ',   icon: '⚔️', desc: 'タップダメージ +1',          baseCost: 10,   growth: 1.15, perLv: 1   },
+  { id: 'auto', name: '業火の息',   icon: '🔥', desc: '自動DPS +1',                 baseCost: 25,   growth: 1.18, perLv: 1   },
+  { id: 'gold', name: '黄金鱗',     icon: '🪙', desc: 'ゴールド獲得 +5%',           baseCost: 80,   growth: 1.25, perLv: 0.05},
+  { id: 'crit', name: '竜眼',       icon: '👁️', desc: 'クリティカル率 +1% (上限50%)', baseCost: 120,  growth: 1.30, perLv: 0.01, max: 50 },
+  { id: 'spd',  name: '疾風',       icon: '💨', desc: '自動攻撃の頻度 +5%',         baseCost: 200,  growth: 1.28, perLv: 0.05, max: 40 }
+];
+
+const PERKS = [
+  { id: 'tap',   name: '竜の覚醒',     icon: '🐲', desc: 'タップダメージ +20%',     baseCost: 1, growth: 2.0, perLv: 0.20 },
+  { id: 'auto',  name: '灼熱の魂',     icon: '☄️', desc: '自動DPS +20%',            baseCost: 1, growth: 2.0, perLv: 0.20 },
+  { id: 'gold',  name: '黄金時代',     icon: '👑', desc: 'ゴールド獲得 +15%',       baseCost: 2, growth: 2.2, perLv: 0.15 },
+  { id: 'start', name: '不滅の魂',     icon: '✨', desc: '転生後の開始ステージ +1', baseCost: 5, growth: 3.0, perLv: 1    },
+  { id: 'crit',  name: '神眼',         icon: '🌟', desc: 'クリ率 +2% / クリダメ +25%', baseCost: 8, growth: 2.5, perLv: 1, max: 25 },
+  { id: 'orb',   name: '竜玉の祝福',   icon: '💠', desc: '転生時に獲得する竜玉 +10%', baseCost: 10, growth: 2.5, perLv: 0.10 }
+];
+
+// Dragon pixel art (16x12). Numbers reference palette index, '.' = transparent.
+// The hue of palette indexes 1-3 shifts per rebirth.
+const DRAGON_SPRITE = [
+  '................',
+  '.....11.........',
+  '....1221........',
+  '...122231.......',
+  '..12233331..1...',
+  '.122334433.121..',
+  '.12333343321221.',
+  '.1233344432232..',
+  '..1223334432....',
+  '...123333321....',
+  '....11221.......',
+  '.....1.1........'
+];
+
+// Enemy sprites by tier
+const ENEMY_SPRITES = {
+  slime: [
+    '............',
+    '............',
+    '............',
+    '...11111....',
+    '..1ccccc1...',
+    '.1c0c0cc1...',
+    '.1cccccc1...',
+    '.1cwccwc1...',
+    '..1cccc1....',
+    '...1111.....',
+    '............',
+    '............'
+  ],
+  goblin: [
+    '............',
+    '...gg.gg....',
+    '..ggggggg...',
+    '..gwgwgwg...',
+    '..g0g0g0g...',
+    '..ggggggg...',
+    '...g.s.g....',
+    '..rrrrrrr...',
+    '..r.r.r.r...',
+    '..r.r.r.r...',
+    '..b...b.....',
+    '............'
+  ],
+  knight: [
+    '....mmmm....',
+    '...mmmmmm...',
+    '...m0mm0m...',
+    '...mmmmmm...',
+    '....mmmm....',
+    '...sssssss..',
+    '..s sssss s.',
+    '..s sssss s.',
+    '...sssssss..',
+    '....s...s...',
+    '....s...s...',
+    '....m...m...'
+  ],
+  golem: [
+    '............',
+    '..yyyyyyyy..',
+    '.yyyyyyyyyy.',
+    '.yy0yyyy0yy.',
+    '.yyyywwyyyy.',
+    '.yyyyyyyyyy.',
+    'yyyyyyyyyyyy',
+    'yyyyyyyyyyyy',
+    'yy0yyyyyy0yy',
+    'yyyyyyyyyyyy',
+    '.yy.yyyy.yy.',
+    '.yy..yy..yy.'
+  ],
+  demon: [
+    '..p......p..',
+    '..pp....pp..',
+    '..pppppppp..',
+    '..p0pppp0p..',
+    '..pprrrrpp..',
+    '.ppppppppppp',
+    'pp0pppppp0pp',
+    'pppppppppppp',
+    'pppwwwwwwppp',
+    '.pprrrrrrpp.',
+    '.p..p..p..p.',
+    '.p..p..p..p.'
+  ],
+  god: [
+    '....yyyy....',
+    '...yyyyyy...',
+    '..yyyyyyyy..',
+    '.yyywwwwyyy.',
+    '.yywwooowwy.',
+    'yywwoorrowwy',
+    'yywwooorowwy',
+    '.yywooooowy.',
+    '.yyywwwwyyy.',
+    '..yyyyyyyy..',
+    '...yyyyyy...',
+    '....yyyy....'
+  ]
+};
+
+const ENEMY_TIERS = [
+  { stages: [1, 4],   key: 'slime',  name: 'スライム',     color: 0 },
+  { stages: [5, 9],   key: 'goblin', name: 'ゴブリン',     color: 0 },
+  { stages: [10, 19], key: 'knight', name: '聖騎士',       color: 0 },
+  { stages: [20, 39], key: 'golem',  name: '岩石ゴーレム', color: 0 },
+  { stages: [40, 79], key: 'demon',  name: '魔界の悪魔',   color: 0 },
+  { stages: [80, 1e9],key: 'god',    name: '創世の神',     color: 0 }
+];
+
+// Color palettes per rebirth tier (5+ tiers). Each palette = [base, mid, hi, hi2]
+const DRAGON_PALETTES = [
+  ['#a02828', '#dc4a4a', '#ff7676', '#ffd2d2'], // 0: red
+  ['#a05a14', '#e08418', '#ffb84a', '#ffe6a0'], // 1: orange
+  ['#1c7a3c', '#2dbf66', '#6ef090', '#c8ffd4'], // 2: green
+  ['#1c4a9e', '#3a7be0', '#6cb0ff', '#d2e6ff'], // 3: blue
+  ['#5a1c9e', '#8a3ad8', '#c478ff', '#ead0ff'], // 4: purple
+  ['#9e6e1c', '#e0a418', '#ffce4a', '#fff0c8'], // 5: gold
+  ['#1c9ea0', '#3ad8cc', '#6cf0ff', '#d0fff8']  // 6+: cosmic cyan
+];
+
+const ENEMY_COLORS = {
+  '0': '#1a1a1a',  // dark outline
+  '1': '#0a0a0a',
+  'c': '#5fc36c',  // slime green
+  'w': '#ffffff',
+  's': '#9aa0a8',  // steel
+  'g': '#7ab74a',  // goblin green
+  'r': '#a83232',
+  'b': '#3a64a8',
+  'm': '#c5cdd5',  // knight metal
+  'y': '#a78050',  // golem brown
+  'p': '#7a2a8a',  // demon purple
+  'o': '#ffce4a'   // god gold
+};
+
+// ============================================================
+// State
+// ============================================================
+const SAVE_KEY = 'dragon_rebirth_save_v1';
+
+const defaultState = () => ({
+  gold: 0,
+  totalGoldThisRun: 0,
+  stage: 1,
+  enemyIdx: 0,                     // 0..9 within stage; 10th = boss
+  enemyHp: 0,
+  enemyMaxHp: 0,
+  skills: { tap: 0, auto: 0, gold: 0, crit: 0, spd: 0 },
+  // permanent
+  dragonOrbs: 0,
+  rebirthCount: 0,
+  perks:  { tap: 0, auto: 0, gold: 0, start: 0, crit: 0, orb: 0 },
+  lastTick: Date.now()
+});
+
+let state = loadState();
+if (!state.enemyMaxHp) spawnEnemy();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    return Object.assign(defaultState(), parsed,
+      { skills: Object.assign(defaultState().skills, parsed.skills || {}),
+        perks:  Object.assign(defaultState().perks,  parsed.perks  || {}) });
+  } catch (e) {
+    console.warn('load failed', e);
+    return defaultState();
+  }
+}
+
+let saveTimer = null;
+function saveSoon() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }, 400);
+}
+
+// ============================================================
+// Derived stats
+// ============================================================
+function tapDamage() {
+  const base = 1 + state.skills.tap * SKILLS[0].perLv;
+  const mul = 1 + state.perks.tap * PERKS[0].perLv;
+  return base * mul;
+}
+function autoDps() {
+  const base = state.skills.auto * SKILLS[1].perLv;
+  const mul = 1 + state.perks.auto * PERKS[1].perLv;
+  return base * mul;
+}
+function goldMul() {
+  return (1 + state.skills.gold * SKILLS[2].perLv) * (1 + state.perks.gold * PERKS[2].perLv);
+}
+function critChance() {
+  const skill = state.skills.crit * SKILLS[3].perLv;
+  const perk = state.perks.crit * 0.02;
+  return Math.min(0.5, skill + perk);
+}
+function critMul() {
+  return 2.0 + state.perks.crit * 0.25;
+}
+function autoTickRate() {
+  // base 4 ticks/sec, +5% per spd skill level, max +40%
+  return 4 * (1 + Math.min(state.skills.spd * SKILLS[4].perLv, SKILLS[4].max * SKILLS[4].perLv));
+}
+function startStage() { return 1 + state.perks.start; }
+function orbBonusMul() { return 1 + state.perks.orb * PERKS[5].perLv; }
+
+function isBossEnemy(i) { return i === 9; }
+
+function enemyTierFor(stage) {
+  for (const t of ENEMY_TIERS) if (stage >= t.stages[0] && stage <= t.stages[1]) return t;
+  return ENEMY_TIERS[ENEMY_TIERS.length - 1];
+}
+
+function enemyMaxHpFor(stage, idx) {
+  const base = 10 * Math.pow(1.55, stage - 1) + 6 * (stage - 1);
+  return Math.ceil(base * (isBossEnemy(idx) ? 6 : 1));
+}
+function enemyGoldFor(stage, idx) {
+  const base = 3 * Math.pow(1.42, stage - 1);
+  return Math.ceil(base * (isBossEnemy(idx) ? 8 : 1) * goldMul());
+}
+
+function previewOrbs() {
+  // Need to clear stage 10+ to gain orbs
+  if (state.stage < 10) return 0;
+  const raw = Math.sqrt(state.totalGoldThisRun / 800);
+  return Math.floor(raw * orbBonusMul());
+}
+
+// ============================================================
+// Game actions
+// ============================================================
+function spawnEnemy() {
+  state.enemyMaxHp = enemyMaxHpFor(state.stage, state.enemyIdx);
+  state.enemyHp = state.enemyMaxHp;
+}
+
+function dealDamage(dmg, isCrit, source) {
+  state.enemyHp -= dmg;
+  if (source === 'tap') showFloat(dmg, isCrit);
+  if (state.enemyHp <= 0) {
+    const reward = enemyGoldFor(state.stage, state.enemyIdx);
+    state.gold += reward;
+    state.totalGoldThisRun += reward;
+    showFloatGold(reward);
+    flashVictory();
+    advanceEnemy();
+  }
+  saveSoon();
+}
+
+function advanceEnemy() {
+  state.enemyIdx++;
+  if (state.enemyIdx > 9) {
+    state.enemyIdx = 0;
+    state.stage++;
+  }
+  spawnEnemy();
+}
+
+function tap() {
+  let dmg = tapDamage();
+  let isCrit = false;
+  if (Math.random() < critChance()) {
+    dmg *= critMul();
+    isCrit = true;
+  }
+  dragonAttackPulse();
+  enemyHitPulse();
+  dealDamage(dmg, isCrit, 'tap');
+}
+
+function purchaseSkill(id) {
+  const def = SKILLS.find(s => s.id === id);
+  const lv = state.skills[id];
+  if (def.max && lv >= def.max) return;
+  const cost = Math.ceil(def.baseCost * Math.pow(def.growth, lv));
+  if (state.gold < cost) return;
+  state.gold -= cost;
+  state.skills[id]++;
+  saveSoon();
+  renderSkillsList();
+  renderHud();
+}
+
+function purchasePerk(id) {
+  const def = PERKS.find(p => p.id === id);
+  const lv = state.perks[id];
+  if (def.max && lv >= def.max) return;
+  const cost = Math.ceil(def.baseCost * Math.pow(def.growth, lv));
+  if (state.dragonOrbs < cost) return;
+  state.dragonOrbs -= cost;
+  state.perks[id]++;
+  saveSoon();
+  renderPerksList();
+  renderHud();
+}
+
+function doRebirth() {
+  const orbs = previewOrbs();
+  if (orbs <= 0) { showToast('まだ転生できません (要: ステージ10到達 & ゴールド)'); return; }
+  state.dragonOrbs += orbs;
+  state.rebirthCount++;
+  // reset run state
+  state.gold = 0;
+  state.totalGoldThisRun = 0;
+  state.stage = startStage();
+  state.enemyIdx = 0;
+  state.skills = { tap: 0, auto: 0, gold: 0, crit: 0, spd: 0 };
+  spawnEnemy();
+  saveSoon();
+  closeAllSheets();
+  renderHud();
+  drawDragon();
+  showToast(`✨ 転生完了！ +${orbs} 竜玉`);
+}
+
+function fullReset() {
+  if (!confirm('全データを削除して最初からやり直します。本当にいいですか？')) return;
+  localStorage.removeItem(SAVE_KEY);
+  state = defaultState();
+  spawnEnemy();
+  closeAllSheets();
+  renderHud();
+  drawDragon();
+}
+
+// ============================================================
+// Loop
+// ============================================================
+let lastFrame = performance.now();
+let autoAccum = 0;
+
+function loop(now) {
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  // Auto attack
+  const dps = autoDps();
+  if (dps > 0) {
+    const tickRate = autoTickRate();
+    autoAccum += dt * tickRate;
+    while (autoAccum >= 1) {
+      autoAccum -= 1;
+      let dmg = dps / tickRate;
+      let isCrit = false;
+      if (Math.random() < critChance()) { dmg *= critMul(); isCrit = true; }
+      dealDamage(dmg, isCrit, 'auto');
+    }
+  }
+  renderHud();
+  requestAnimationFrame(loop);
+}
+
+// ============================================================
+// Rendering: pixel art
+// ============================================================
+function paletteForRebirth(n) {
+  return DRAGON_PALETTES[Math.min(n, DRAGON_PALETTES.length - 1)];
+}
+
+function drawDragon() {
+  const cv = document.getElementById('dragon-canvas');
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const palette = paletteForRebirth(state.rebirthCount);
+  const cell = cv.width / DRAGON_SPRITE[0].length;
+  for (let y = 0; y < DRAGON_SPRITE.length; y++) {
+    const row = DRAGON_SPRITE[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      let color = null;
+      if (ch === '1') color = '#1a0014';
+      else if (ch === '2') color = palette[0];
+      else if (ch === '3') color = palette[1];
+      else if (ch === '4') color = palette[2];
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell),
+                     Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+  }
+  // Eye highlight
+  ctx.fillStyle = '#ffffff';
+  const ex = Math.floor(11 * cell), ey = Math.floor(6 * cell);
+  ctx.fillRect(ex, ey, Math.ceil(cell * 0.6), Math.ceil(cell * 0.6));
+}
+
+function drawEnemy() {
+  const cv = document.getElementById('enemy-canvas');
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const tier = enemyTierFor(state.stage);
+  const sprite = ENEMY_SPRITES[tier.key];
+  const w = sprite[0].length, h = sprite.length;
+  const cell = cv.width / w;
+  for (let y = 0; y < h; y++) {
+    const row = sprite[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      ctx.fillStyle = ENEMY_COLORS[ch] || '#888';
+      ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell),
+                   Math.ceil(cell), Math.ceil(cell));
+    }
+  }
+}
+
+// ============================================================
+// HUD
+// ============================================================
+function fmt(n) {
+  if (n < 1000) return Math.floor(n).toString();
+  if (n < 1e4)  return (n / 1e3).toFixed(2) + 'K';
+  if (n < 1e6)  return (n / 1e3).toFixed(1) + 'K';
+  if (n < 1e9)  return (n / 1e6).toFixed(2) + 'M';
+  if (n < 1e12) return (n / 1e9).toFixed(2) + 'B';
+  if (n < 1e15) return (n / 1e12).toFixed(2) + 'T';
+  return n.toExponential(2);
+}
+
+function renderHud() {
+  document.getElementById('stat-gold').textContent = fmt(state.gold);
+  document.getElementById('stat-stage').textContent =
+    `${state.stage}-${state.enemyIdx + 1}${isBossEnemy(state.enemyIdx) ? ' BOSS' : ''}`;
+  document.getElementById('stat-orb').textContent =
+    `${state.dragonOrbs} / ${state.rebirthCount}`;
+
+  const tier = enemyTierFor(state.stage);
+  const isBoss = isBossEnemy(state.enemyIdx);
+  const enemyEl = document.getElementById('enemy-name');
+  enemyEl.textContent = isBoss ? `★ボス: ${tier.name}・帝王★` : tier.name;
+  enemyEl.classList.toggle('boss', isBoss);
+
+  const hpFill = document.getElementById('hp-fill');
+  const pct = Math.max(0, state.enemyHp) / state.enemyMaxHp * 100;
+  hpFill.style.width = pct + '%';
+  document.getElementById('hp-text').textContent =
+    `${fmt(Math.max(0, state.enemyHp))} / ${fmt(state.enemyMaxHp)}`;
+  document.getElementById('hp-bar').classList.toggle('boss', isBoss);
+
+  document.getElementById('btn-skills-sub').textContent =
+    `タップ ${fmt(tapDamage())} / DPS ${fmt(autoDps())}`;
+  document.getElementById('btn-perks-sub').textContent =
+    `竜玉 ${state.dragonOrbs}`;
+
+  const orbsPreview = previewOrbs();
+  const rebirthBtn = document.getElementById('btn-rebirth');
+  const sub = document.getElementById('btn-rebirth-sub');
+  if (orbsPreview > 0) {
+    sub.textContent = `+${orbsPreview} 竜玉`;
+    rebirthBtn.disabled = false;
+  } else {
+    sub.textContent = state.stage < 10 ? `要: Stage 10` : `ゴールド不足`;
+    rebirthBtn.disabled = true;
+  }
+
+  drawEnemy();
+}
+
+// Floating numbers
+function showFloat(n, isCrit) {
+  const arena = document.getElementById('arena');
+  const el = document.createElement('div');
+  el.className = 'float' + (isCrit ? ' crit' : '');
+  el.textContent = (isCrit ? 'CRIT! ' : '') + fmt(n);
+  const r = arena.getBoundingClientRect();
+  el.style.left = (r.width * (0.55 + Math.random() * 0.2)) + 'px';
+  el.style.top  = (r.height * (0.30 + Math.random() * 0.15)) + 'px';
+  arena.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+function showFloatGold(n) {
+  const arena = document.getElementById('arena');
+  const el = document.createElement('div');
+  el.className = 'float gold';
+  el.textContent = '+' + fmt(n) + ' G';
+  const r = arena.getBoundingClientRect();
+  el.style.left = (r.width * 0.7) + 'px';
+  el.style.top  = (r.height * 0.25) + 'px';
+  arena.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function flashVictory() {
+  const arena = document.getElementById('arena');
+  arena.classList.remove('victory');
+  void arena.offsetWidth;
+  arena.classList.add('victory');
+}
+
+function dragonAttackPulse() {
+  const cv = document.getElementById('dragon-canvas');
+  cv.classList.remove('attack');
+  void cv.offsetWidth;
+  cv.classList.add('attack');
+  setTimeout(() => cv.classList.remove('attack'), 200);
+}
+function enemyHitPulse() {
+  const cv = document.getElementById('enemy-canvas');
+  cv.classList.remove('hit');
+  void cv.offsetWidth;
+  cv.classList.add('hit');
+  setTimeout(() => cv.classList.remove('hit'), 160);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  if (toastTimer) clearTimeout(toastTimer);
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  toastTimer = setTimeout(() => t.remove(), 1800);
+}
+
+// ============================================================
+// Sheets
+// ============================================================
+function renderSkillsList() {
+  const root = document.getElementById('skills-list');
+  root.innerHTML = '';
+  for (const s of SKILLS) {
+    const lv = state.skills[s.id];
+    const cost = Math.ceil(s.baseCost * Math.pow(s.growth, lv));
+    const maxed = s.max && lv >= s.max;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="icon">${s.icon}</div>
+      <div class="info">
+        <div class="name">${s.name} <span style="color:var(--text3);font-weight:500;">Lv.${lv}${s.max ? ' / ' + s.max : ''}</span></div>
+        <div class="desc">${s.desc}</div>
+      </div>
+      <button class="buy" data-skill="${s.id}" ${maxed ? 'disabled' : (state.gold < cost ? 'disabled' : '')}>
+        ${maxed ? 'MAX' : '🪙 ' + fmt(cost)}
+      </button>`;
+    root.appendChild(row);
+  }
+  root.querySelectorAll('.buy').forEach(b => {
+    b.onclick = () => purchaseSkill(b.dataset.skill);
+  });
+}
+
+function renderPerksList() {
+  const root = document.getElementById('perks-list');
+  root.innerHTML = '';
+  for (const p of PERKS) {
+    const lv = state.perks[p.id];
+    const cost = Math.ceil(p.baseCost * Math.pow(p.growth, lv));
+    const maxed = p.max && lv >= p.max;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="icon">${p.icon}</div>
+      <div class="info">
+        <div class="name">${p.name} <span style="color:var(--text3);font-weight:500;">Lv.${lv}${p.max ? ' / ' + p.max : ''}</span></div>
+        <div class="desc">${p.desc}</div>
+      </div>
+      <button class="buy orb" data-perk="${p.id}" ${maxed ? 'disabled' : (state.dragonOrbs < cost ? 'disabled' : '')}>
+        ${maxed ? 'MAX' : '💠 ' + cost}
+      </button>`;
+    root.appendChild(row);
+  }
+  root.querySelectorAll('.buy').forEach(b => {
+    b.onclick = () => purchasePerk(b.dataset.perk);
+  });
+}
+
+function openSheet(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeAllSheets() {
+  document.querySelectorAll('.sheet-back').forEach(s => s.classList.remove('open'));
+}
+
+// ============================================================
+// Wire-up
+// ============================================================
+document.getElementById('tap-target').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  tap();
+});
+document.getElementById('btn-skills').onclick = () => { renderSkillsList(); openSheet('sheet-skills'); };
+document.getElementById('btn-perks').onclick  = () => { renderPerksList();  openSheet('sheet-perks');  };
+document.getElementById('btn-rebirth').onclick = () => {
+  document.getElementById('rebirth-orbs').textContent = previewOrbs();
+  openSheet('sheet-rebirth');
+};
+document.getElementById('btn-do-rebirth').onclick = doRebirth;
+document.getElementById('link-reset').onclick = fullReset;
+
+document.querySelectorAll('[data-close]').forEach(el => {
+  el.onclick = () => closeAllSheets();
+});
+document.querySelectorAll('.sheet-back').forEach(b => {
+  b.addEventListener('click', e => { if (e.target === b) closeAllSheets(); });
+});
+
+// Save on visibility change (iOS Safari background)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch(e) {}
+  }
+});
+window.addEventListener('beforeunload', () => {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch(e) {}
+});
+
+// Init
+drawDragon();
+drawEnemy();
+renderHud();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
